@@ -1,0 +1,160 @@
+from m5stack import *
+from m5ui import *
+from uiflow import *
+from IoTcloud.AWS import AWS
+import wifiCfg
+import time
+import ujson
+
+# ===== CONFIG =====
+WIFI_SSID = "MariaAntonetta"
+WIFI_PASS = "lemontea"
+
+THING_NAME = "MediGuard_Thing"
+AWS_ENDPOINT = "a2xh9l28nibp7w-ats.iot.us-east-1.amazonaws.com"
+AWS_PORT = 8883
+
+PUB_TOPIC = "mediguard/test"   # device -> cloud (your IoT rule listens here)
+CMD_TOPIC = "mediguard/cmd"    # cloud -> device (device must subscribe)
+
+CERT_PATH = "/flash/res/device.pem.crt"
+KEY_PATH  = "/flash/res/private.pem.key"
+
+# ===== UI =====
+setScreenColor(0x222222)
+title  = M5TextBox(10, 10, "MediGuard", lcd.FONT_DejaVu24, 0xFFFFFF, rotate=0)
+status = M5TextBox(10, 50, "Booting...", lcd.FONT_DejaVu18, 0xFFFFFF, rotate=0)
+info   = M5TextBox(10, 85, "", lcd.FONT_DejaVu18, 0xFFFFFF, rotate=0)
+
+def update_screen(a, b=""):
+    status.setText(str(a))
+    info.setText(str(b))
+    print(a, b)
+
+def show_ready():
+    setScreenColor(0x003300)
+    update_screen("READY", "A=Taken  B=Missed  C=Test")
+
+# ===== PAYLOAD HELPERS =====
+def make_payload(event_name, value, extra=None):
+    p = {
+        "device_id": THING_NAME,
+        "event": event_name,
+        "value": value,
+        "timestamp": int(time.time())
+    }
+    if extra is not None:
+        p["data"] = extra
+    return ujson.dumps(p)
+
+# ===== CMD RECEIVE (AWS -> DEVICE) =====
+def on_cmd_message(topic_data):
+    # UIFlow sometimes gives bytes / sometimes string. Handle both safely.
+    try:
+        if isinstance(topic_data, bytes):
+            msg = topic_data.decode("utf-8")
+        else:
+            msg = str(topic_data)
+
+        # Try JSON first
+        try:
+            j = ujson.loads(msg)
+
+            # Option 1: your cmd style
+            if j.get("cmd") == "alert":
+                setScreenColor(0x660000)
+                update_screen("⚠ ALERT", j.get("text", "Dose missed!"))
+                return
+
+            if j.get("cmd") == "ok":
+                setScreenColor(0x006600)
+                update_screen("✅ OK", j.get("text", "All good"))
+                return
+
+            # Option 2: republished missed-dose event (no cmd field)
+            if j.get("event") == "dose_missed":
+                setScreenColor(0x660000)
+                update_screen("⚠ MISSED DOSE", "Take now!")
+                return
+
+            # Otherwise just show payload
+            setScreenColor(0x003366)
+            update_screen("CMD received", msg)
+
+        except:
+            # Not JSON, just show it
+            setScreenColor(0x003366)
+            update_screen("CMD received", msg)
+
+    except Exception as e:
+        setScreenColor(0x660000)
+        update_screen("CMD error", str(e))
+
+# ===== WIFI =====
+update_screen("WiFi connecting...", WIFI_SSID)
+wifiCfg.doConnect(WIFI_SSID, WIFI_PASS)
+
+t0 = time.time()
+while not wifiCfg.wlan_sta.isconnected():
+    wait_ms(300)
+    if time.time() - t0 > 30:
+        setScreenColor(0x660000)
+        update_screen("WiFi FAILED", "Check hotspot 2.4GHz")
+        raise Exception("WiFi failed")
+
+ip = wifiCfg.wlan_sta.ifconfig()[0]
+setScreenColor(0x006600)
+update_screen("WiFi OK", ip)
+wait_ms(500)
+
+# ===== AWS CONNECT =====
+setScreenColor(0x444400)
+update_screen("AWS...", "Connecting")
+
+aws = AWS(
+    things_name=THING_NAME,
+    host=AWS_ENDPOINT,
+    port=AWS_PORT,
+    keepalive=60,
+    cert_file_path=CERT_PATH,
+    private_key_path=KEY_PATH
+)
+
+# IMPORTANT: subscribe BEFORE start
+aws.subscribe(CMD_TOPIC, on_cmd_message)
+aws.start()
+
+# announce online
+aws.publish(PUB_TOPIC, make_payload("device_online", 1, {"ip": ip}))
+show_ready()
+
+# ===== SEND EVENTS (DEVICE -> AWS) =====
+def send_event(name, val):
+    try:
+        msg = make_payload(name, val, {"source": "button"})
+        aws.publish(PUB_TOPIC, msg)
+        setScreenColor(0x003333)
+        update_screen("Sent: " + name, "OK")
+        wait_ms(700)
+        show_ready()
+    except Exception as e:
+        setScreenColor(0x660000)
+        update_screen("Publish error", str(e))
+        wait_ms(1500)
+        show_ready()
+
+def btnA_wasPressed():
+    send_event("dose_taken", 1)
+
+def btnB_wasPressed():
+    send_event("dose_missed", 0)
+
+def btnC_wasPressed():
+    send_event("test", 99)
+
+btnA.wasPressed(btnA_wasPressed)
+btnB.wasPressed(btnB_wasPressed)
+btnC.wasPressed(btnC_wasPressed)
+
+while True:
+    wait_ms(200)

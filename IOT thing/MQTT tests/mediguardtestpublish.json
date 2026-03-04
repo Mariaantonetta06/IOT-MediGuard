@@ -1,0 +1,28 @@
+{
+  "topicFilter": "mediguard/test",
+  "qos": 0,
+  "messages": [
+    {
+      "format": "json",
+      "topic": "mediguard/test",
+      "timestamp": 1770338730274,
+      "payload": {
+        "device": "MediGuard_Thing",
+        "event": "test",
+        "value": 99
+      },
+      "qos": 0
+    },
+    {
+      "format": "json",
+      "topic": "mediguard/test",
+      "timestamp": 1770338345021,
+      "payload": {
+        "device": "MediGuard_Thing",
+        "event": "test",
+        "value": 99
+      },
+      "qos": 0
+    }
+  ]
+}

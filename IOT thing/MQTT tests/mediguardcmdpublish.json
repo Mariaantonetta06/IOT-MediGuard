@@ -1,0 +1,58 @@
+{
+  "topicFilter": "mediguard/cmd",
+  "qos": 0,
+  "messages": [
+    {
+      "format": "json",
+      "topic": "mediguard/cmd",
+      "timestamp": 1770338674552,
+      "payload": {
+        "cmd": "alert",
+        "text": "Dose missed! Take now"
+      },
+      "qos": 0
+    },
+    {
+      "format": "json",
+      "topic": "mediguard/cmd",
+      "timestamp": 1770338538679,
+      "payload": {
+        "cmd": "alert",
+        "text": "Dose missed! Take now"
+      },
+      "qos": 0
+    },
+    {
+      "format": "json",
+      "topic": "mediguard/cmd",
+      "timestamp": 1770335476485,
+      "payload": {
+        "timestamp": 26493,
+        "event": "dose_missed",
+        "value": 0,
+        "device_id": "MediGuard_Thing"
+      },
+      "qos": 0
+    },
+    {
+      "format": "json",
+      "topic": "mediguard/cmd",
+      "timestamp": 1770335470231,
+      "payload": {
+        "cmd": "alert",
+        "text": "Dose missed! Take now"
+      },
+      "qos": 0
+    },
+    {
+      "format": "json",
+      "topic": "mediguard/cmd",
+      "timestamp": 1770335398481,
+      "payload": {
+        "cmd": "alert",
+        "text": "MEDICINE TIME!"
+      },
+      "qos": 0
+    }
+  ]
+}

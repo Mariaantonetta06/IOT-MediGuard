@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediGuard - Real Medication Adherence</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 15px;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    .header {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .header h1 {
+      color: #667eea;
+      font-size: 2em;
+      flex: 1;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      background: white;
+      padding: 15px;
+      border-radius: 15px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    .tab-btn {
+      padding: 12px 24px;
+      border: none;
+      background: #f0f0f0;
+      color: #333;
+      border-radius: 25px;
+      cursor: pointer;
+      font-size: 1em;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .tab-btn.active {
+      background: #667eea;
+      color: white;
+    }
+
+    .tab-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .refresh-btn {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 25px;
+      font-size: 1em;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .refresh-btn:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+      text-align: center;
+      transition: transform 0.3s;
+    }
+
+    .stat-card h3 {
+      color: #666;
+      font-size: 0.85em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .stat-card .value {
+      font-size: 2.2em;
+      font-weight: bold;
+      color: #667eea;
+    }
+
+    .chart-container {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      margin-bottom: 20px;
+    }
+
+    .chart-container h2 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 1.3em;
+    }
+
+    #eventChart { max-height: 300px; }
+
+    .table-container {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+
+    .table-container h2 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 1.3em;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+
+    th {
+      background: #667eea;
+      color: white;
+      padding: 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.95em;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      font-size: 0.95em;
+    }
+
+    tr:hover { background: #f5f5f5; }
+
+    .badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85em;
+      font-weight: 600;
+      display: inline-block;
+    }
+
+    .badge-success { background: #d4edda; color: #155724; }
+    .badge-warning { background: #fff3cd; color: #856404; }
+    .badge-danger { background: #f8d7da; color: #721c24; }
+
+    .status-box {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+      border-left: 5px solid #667eea;
+    }
+
+    .status-box h3 { color: #333; margin-bottom: 10px; font-size: 1.2em; }
+    .status-box p { color: #666; font-size: 1em; margin: 8px 0; }
+
+    .med-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+      margin-bottom: 15px;
+      border-left: 5px solid #667eea;
+    }
+
+    .med-card h3 { color: #333; margin-bottom: 10px; font-size: 1.3em; }
+    .med-card p { color: #666; margin: 8px 0; font-size: 0.95em; }
+
+    .med-status {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .med-status.taken { background: #d4edda; color: #155724; }
+    .med-status.missed { background: #f8d7da; color: #721c24; }
+    .med-status.pending { background: #e2e3e5; color: #383d41; }
+
+    .loading {
+      text-align: center;
+      padding: 50px;
+      color: white;
+      font-size: 1.2em;
+    }
+
+    .error {
+      background: #f8d7da;
+      color: #721c24;
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px 0;
+      display: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      background: white;
+      border-radius: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>💊 MediGuard Real Data</h1>
+      <div style="display: flex; gap: 10px;">
+        <button class="refresh-btn" id="refreshBtn">🔄 Refresh Now</button>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-page="overview">📊 Overview</button>
+      <button class="tab-btn" data-page="medications">💊 Today's Meds</button>
+      <button class="tab-btn" data-page="history">📋 All History</button>
+      <button class="tab-btn" data-page="alerts">⚠️ Missed Doses</button>
+    </div>
+
+    <div id="loading" class="loading">Loading real data from DynamoDB...</div>
+    <div id="error" class="error"></div>
+
+    <!-- PAGE 1: OVERVIEW -->
+    <div id="overview" class="page active">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>Total Events Recorded</h3>
+          <div class="value" id="totalEvents">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Doses Taken</h3>
+          <div class="value" id="dosesTaken">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Doses Missed</h3>
+          <div class="value" id="missedDoses">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Adherence Rate</h3>
+          <div class="value" id="adherenceRate">0%</div>
+        </div>
+      </div>
+
+      <div class="chart-container">
+        <h2>📊 Medication Events Breakdown</h2>
+        <canvas id="eventChart"></canvas>
+      </div>
+
+      <div class="status-box">
+        <h3>📈 Summary</h3>
+        <p id="summaryText">Loading...</p>
+        <p style="margin-top: 15px; color: #777; font-size: 0.9em;">
+          Last Updated (SG): <span id="lastUpdated">-</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- PAGE 2: TODAY'S MEDICATIONS -->
+    <div id="medications" class="page">
+      <h2 style="color: white; margin-bottom: 20px; font-size: 1.5em;">Today's Medication Events</h2>
+      <div id="medicationCards"></div>
+    </div>
+
+    <!-- PAGE 3: HISTORY -->
+    <div id="history" class="page">
+      <h2 style="color: white; margin-bottom: 20px; font-size: 1.5em;">Complete Event History</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Date & Time (SG)</th>
+              <th>Medication Event</th>
+              <th>Device</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="eventsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PAGE 4: MISSED DOSES ALERTS -->
+    <div id="alerts" class="page">
+      <h2 style="color: white; margin-bottom: 20px; font-size: 1.5em;">Missed Medication Doses</h2>
+      <div id="alertsContainer"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // CONFIG
+    // =========================
+    // IMPORTANT: keep this EXACTLY your Lambda Function URL base (no extra path).
+    const API_BASE = 'https://33pgned45mmg7oqnlljq43gqbq0tqssg.lambda-url.us-east-1.on.aws/';
+    const DEVICE_ID = 'MediGuard_Thing';
+    const SG_LOCALE = 'en-SG';
+    const SG_TZ = 'Asia/Singapore';
+
+    let allData = [];
+    let eventChart = null;
+
+    // =========================
+    // HELPERS
+    // =========================
+    function sgDateFromUnixSeconds(sec) {
+      const s = Number(sec || 0);
+      return new Date(s * 1000).toLocaleString(SG_LOCALE, { timeZone: SG_TZ });
+    }
+
+    function sgMidnightToday() {
+      const nowSG = new Date(new Date().toLocaleString(SG_LOCALE, { timeZone: SG_TZ }));
+      nowSG.setHours(0, 0, 0, 0);
+      return nowSG;
+    }
+
+    function isDoseTaken(evt) {
+      return String(evt || '').toLowerCase().includes('taken');
+    }
+
+    function isDoseMissed(evt) {
+      const e = String(evt || '').toLowerCase();
+      return e.includes('missed') || e.includes('dose_missed');
+    }
+
+    function setError(msg) {
+      const el = document.getElementById('error');
+      el.style.display = 'block';
+      el.innerHTML = msg;
+    }
+
+    function clearError() {
+      const el = document.getElementById('error');
+      el.style.display = 'none';
+      el.innerHTML = '';
+    }
+
+    function setLoading(isLoading) {
+      document.getElementById('loading').style.display = isLoading ? 'block' : 'none';
+    }
+
+    function switchPage(pageName, btnEl) {
+      document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+      const page = document.getElementById(pageName);
+      if (page) page.classList.add('active');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+    }
+
+    // Wire tab buttons safely (no "event" global)
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const page = btn.getAttribute('data-page');
+        switchPage(page, btn);
+      });
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => loadAllData(true));
+
+    // =========================
+    // LOAD DATA
+    // =========================
+    async function loadAllData(userClicked = false) {
+      setLoading(true);
+      clearError();
+
+      try {
+        // cache-bust
+        const url = API_BASE + '?device_id=' + encodeURIComponent(DEVICE_ID) + '&t=' + Date.now();
+        const response = await fetch(url, { cache: 'no-store' });
+
+        if (!response.ok) {
+          throw new Error('Lambda returned status ' + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Response JSON missing items[]');
+        }
+
+        // Sort newest-first so "recent activity" works
+        allData = data.items.slice().sort((a, b) => (Number(b.timestamp || 0) - Number(a.timestamp || 0)));
+
+        displayOverview(allData);
+        displayMedications(allData);
+        displayHistory(allData);
+        displayAlerts(allData);
+
+        document.getElementById('lastUpdated').textContent =
+          new Date().toLocaleString(SG_LOCALE, { timeZone: SG_TZ });
+
+        setLoading(false);
+      } catch (error) {
+        console.error('Error:', error);
+        setLoading(false);
+        setError(
+          '❌ Error loading data: ' + error.message +
+          '<br><br>Fix checklist:' +
+          '<br>1) Lambda URL opens in browser with JSON' +
+          '<br>2) Lambda returns CORS headers (Access-Control-Allow-Origin)' +
+          '<br>3) API_BASE matches the Function URL exactly' +
+          '<br>4) Try Incognito + Hard refresh (Ctrl+Shift+R)'
+        );
+      }
+    }
+
+    // =========================
+    // RENDER: OVERVIEW
+    // =========================
+    function displayOverview(items) {
+      const total = items.length;
+      const taken = items.filter(i => isDoseTaken(i.event)).length;
+      const missed = items.filter(i => isDoseMissed(i.event)).length;
+      const adherence = (taken + missed) > 0 ? Math.round((taken / (taken + missed)) * 100) : 0;
+
+      document.getElementById('totalEvents').textContent = total;
+      document.getElementById('dosesTaken').textContent = taken;
+      document.getElementById('missedDoses').textContent = missed;
+      document.getElementById('adherenceRate').textContent = adherence + '%';
+
+      const other = Math.max(0, total - taken - missed);
+
+      const last = items[0];
+      const lastLine = last
+        ? `Last event: ${String(last.event || 'unknown').replace(/_/g, ' ')} at ${sgDateFromUnixSeconds(last.timestamp)}`
+        : 'Last event: none yet.';
+
+      const summary =
+        `You have recorded ${total} total events. ` +
+        `${taken} doses have been taken and ${missed} doses were missed. ` +
+        `Adherence rate: ${adherence}%. ` +
+        (adherence >= 80 ? '✅ Great adherence.' : '⚠️ Try to improve adherence.') +
+        ' ' + lastLine;
+
+      document.getElementById('summaryText').textContent = summary;
+
+      createChart(taken, missed, other);
+    }
+
+    // =========================
+    // RENDER: TODAY'S MEDS (SG timezone)
+    // =========================
+    function displayMedications(items) {
+      const container = document.getElementById('medicationCards');
+      container.innerHTML = '';
+
+      const todaySG = sgMidnightToday();
+
+      const todayEvents = items.filter(i => {
+        const ts = Number(i.timestamp || 0);
+        if (!ts) return false;
+        const d = new Date(ts * 1000);
+        const dSG = new Date(d.toLocaleString(SG_LOCALE, { timeZone: SG_TZ }));
+        dSG.setHours(0, 0, 0, 0);
+        return dSG.getTime() === todaySG.getTime();
+      });
+
+      if (todayEvents.length === 0) {
+        container.innerHTML = '<div class="empty-state">No medication events recorded today yet.</div>';
+        return;
+      }
+
+      // Show most recent per event type
+      const latestByType = {};
+      todayEvents.forEach(evt => {
+        const type = String(evt.event || 'unknown');
+        if (!latestByType[type] || Number(evt.timestamp || 0) > Number(latestByType[type].timestamp || 0)) {
+          latestByType[type] = evt;
+        }
+      });
+
+      Object.entries(latestByType).forEach(([eventType, evt]) => {
+        const time = sgDateFromUnixSeconds(evt.timestamp);
+        const taken = isDoseTaken(eventType);
+        const missed = isDoseMissed(eventType);
+
+        const card = document.createElement('div');
+        card.className = 'med-card';
+        card.innerHTML = `
+          <h3>${eventType.replace(/_/g, ' ').toUpperCase()}</h3>
+          <p><strong>Time Recorded (SG):</strong> ${time}</p>
+          <p><strong>Device:</strong> ${evt.device_id || 'Unknown'}</p>
+          <div class="med-status ${taken ? 'taken' : missed ? 'missed' : 'pending'}">
+            ${taken ? '✅ Taken' : missed ? '❌ Missed' : '📝 Recorded'}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // =========================
+    // RENDER: HISTORY (newest first)
+    // =========================
+    function displayHistory(items) {
+      const tbody = document.getElementById('eventsTableBody');
+      tbody.innerHTML = '';
+
+      if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 30px;">No events recorded yet</td></tr>';
+        return;
+      }
+
+      items.slice(0, 150).forEach(item => {
+        const row = document.createElement('tr');
+        const ts = sgDateFromUnixSeconds(item.timestamp);
+        const event = String(item.event || 'N/A').replace(/_/g, ' ');
+        const device = item.device_id || 'Unknown';
+
+        let statusBadge = '';
+        if (isDoseTaken(event)) {
+          statusBadge = '<span class="badge badge-success">✅ Taken</span>';
+        } else if (isDoseMissed(event)) {
+          statusBadge = '<span class="badge badge-danger">❌ Missed</span>';
+        } else {
+          statusBadge = '<span class="badge badge-warning">📝 Event</span>';
+        }
+
+        row.innerHTML = `
+          <td>${ts}</td>
+          <td>${event}</td>
+          <td>${device}</td>
+          <td>${statusBadge}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    // =========================
+    // RENDER: ALERTS (missed only)
+    // =========================
+    function displayAlerts(items) {
+      const container = document.getElementById('alertsContainer');
+      const missed = (items || []).filter(i => isDoseMissed(i.event));
+
+      if (missed.length === 0) {
+        container.innerHTML =
+          '<div class="status-box" style="border-left-color: green;">' +
+          '<h3>✅ No Missed Doses!</h3>' +
+          '<p>Excellent! You have not missed any doses. Keep up the great work.</p>' +
+          '</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      missed.slice(0, 100).forEach(item => {
+        const ts = sgDateFromUnixSeconds(item.timestamp);
+        const card = document.createElement('div');
+        card.className = 'status-box';
+        card.style.borderLeftColor = '#dc3545';
+        card.innerHTML = `
+          <h3>⚠️ Missed Dose Alert</h3>
+          <p><strong>Time (SG):</strong> ${ts}</p>
+          <p><strong>Event:</strong> ${(String(item.event || 'Unknown')).replace(/_/g, ' ')}</p>
+          <p><strong>Device:</strong> ${item.device_id || 'Unknown'}</p>
+          <p style="color: #721c24; font-weight: 600; margin-top: 10px;">
+            ⏰ This dose was marked as missed. Please take it as soon as possible.
+          </p>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // =========================
+    // CHART
+    // =========================
+    function createChart(taken, missed, other) {
+      const ctx = document.getElementById('eventChart');
+      if (eventChart) eventChart.destroy();
+
+      eventChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Doses Taken', 'Doses Missed', 'Other Events'],
+          datasets: [{
+            data: [taken, missed, other],
+            backgroundColor: ['#28a745', '#dc3545', '#ffc107'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { font: { size: 12 }, padding: 15 }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================
+    // START
+    // =========================
+    loadAllData(false);
+    setInterval(() => loadAllData(false), 30000);
+  </script>
+</body>
+</html>
